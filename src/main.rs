@@ -58,6 +58,13 @@ async fn get_current_activity(client: &Client, bucket_id: &str) -> Option<(Strin
 }
 
 fn privacy_filter(app: String, title: String) -> (String, String) {
+    let mut app = app;
+
+    let app_lower = app.to_lowercase();
+    if app_lower.ends_with(".exe") && app.len() >= 4 {
+        app.truncate(app.len() - 4);
+    }
+
     let app_lower = app.to_lowercase();
     let title_lower = title.to_lowercase();
 

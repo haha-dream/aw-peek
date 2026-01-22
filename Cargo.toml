@@ -4,14 +4,8 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-# 异步运行时
 tokio = { version = "1", features = ["full"] }
-# HTTP 客户端 (支持 JSON 和 gzip)
-reqwest = { version = "0.11", features = ["json", "gzip"] }
-# JSON 序列化与反序列化
+reqwest = { version = "0.13.1", features = ["json", "gzip"] }
 serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-# 时间处理
 chrono = "0.4"
-# 获取主机名
-hostname = "0.3"
+hostname = "0.4.2"
