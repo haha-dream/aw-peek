@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>窥屏</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --accent-online: #10b981;
+            --accent-offline: #64748b;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        /* 卡片容器 */
+        .status-card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 2rem;
+            width: 350px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+            text-align: center;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 状态指示灯 */
+        .status-indicator {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            align-items: center;
+            font-size: 12px;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: var(--accent-offline);
+            margin-right: 6px;
+            transition: background-color 0.3s;
+        }
+
+        .dot.online {
+            background-color: var(--accent-online);
+            box-shadow: 0 0 10px var(--accent-online);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4);
+            }
+            70% {
+                box-shadow: 0 0 0 10px rgba(16, 185, 129, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+            }
+        }
+
+        /* 内容区域 */
+        .emoji-icon {
+            font-size: 64px;
+            margin-bottom: 1rem;
+            display: block;
+        }
+
+        h2 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        p.activity-title {
+            margin: 0;
+            color: var(--text-secondary);
+            font-size: 16px;
+            line-height: 1.5;
+            min-height: 1.5em; /* 防止文字跳动 */
+        }
+
+        .footer {
+            margin-top: 1.5rem;
+            padding-top: 1rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        /* 加载时的骨架屏效果 */
+        .skeleton {
+            background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+            background-size: 200% 100%;
+            animation: loading 1.5s infinite;
+            border-radius: 4px;
+            color: transparent !important;
+        }
+
+        @keyframes loading {
+            0% {
+                background-position: 200% 0;
+            }
+            100% {
+                background-position: -200% 0;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="status-card" id="card">
+    <div class="status-indicator">
+        <div class="dot" id="status-dot"></div>
+        <span id="status-text">OFFLINE</span>
+    </div>
+
+    <div class="emoji-icon" id="icon">😴</div>
+    <h2 id="app-name">休息中</h2>
+    <p class="activity-title" id="app-title">当前没有检测到活动</p>
+
+    <div class="footer" id="last-updated">Waiting for data...</div>
+</div>
+
+<script>
+    // ================= 配置区域 =================
+    // 这里填写你 Nginx 存放 json 文件的相对路径或绝对路径
+    // 如果 html 和 json 在同一个域名下，建议用相对路径
+    const DATA_URL = "/live-status/status.json";
+    // 超过多少秒没更新视为离线 (建议比 Rust 推送间隔大一点)
+    const OFFLINE_THRESHOLD_SECONDS = 120;
+    // ===========================================
+
+    const els = {
+        dot: document.getElementById('status-dot'),
+        statusText: document.getElementById('status-text'),
+        icon: document.getElementById('icon'),
+        appName: document.getElementById('app-name'),
+        appTitle: document.getElementById('app-title'),
+        lastUpdated: document.getElementById('last-updated')
+    };
+
+    // 简单的 Emoji 映射逻辑
+    function getIconForApp(appName) {
+        const name = appName.toLowerCase();
+        if (name.includes('code') || name.includes('rust') || name.includes('idea') || name.includes('terminal')) return '💻';
+        if (name.includes('chrome') || name.includes('edge') || name.includes('firefox')) return '🌏';
+        if (name.includes('music') || name.includes('spotify') || name.includes('cloudmusic')) return '🎵';
+        if (name.includes('video') || name.includes('vlc') || name.includes('player')) return '🎬';
+        if (name.includes('game') || name.includes('steam')) return '🎮';
+        if (name.includes('chat') || name.includes('discord') || name.includes('telegram')) return '💬';
+        if (name === 'offline') return '😴';
+        return '🖥️'; // 默认图标
+    }
+
+    async function fetchData() {
+        try {
+            // 添加时间戳防止浏览器缓存
+            const response = await fetch(`${DATA_URL}?t=${Date.now()}`);
+
+            if (!response.ok) throw new Error("Network error");
+
+            const data = await response.json();
+            const now = Math.floor(Date.now() / 1000);
+            const diff = now - data.timestamp;
+
+            // 判断是否在线
+            if (diff > OFFLINE_THRESHOLD_SECONDS) {
+                setOfflineState(diff);
+            } else {
+                setOnlineState(data, diff);
+            }
+
+        } catch (error) {
+            console.error("Fetch error:", error);
+            setOfflineState(null);
+        }
+    }
+
+    function setOnlineState(data, diff) {
+        els.dot.classList.add('online');
+        els.statusText.innerText = 'ONLINE';
+
+        els.appName.innerText = data.app;
+        els.appTitle.innerText = data.title;
+        els.icon.innerText = getIconForApp(data.app);
+
+        els.lastUpdated.innerText = `最后更新: 刚刚 (${diff}秒前)`;
+    }
+
+    function setOfflineState(diff) {
+        els.dot.classList.remove('online');
+        els.statusText.innerText = 'OFFLINE';
+
+        els.appName.innerText = "休息中 / 离线";
+        els.appTitle.innerText = "用户当前不在电脑前";
+        els.icon.innerText = "😴";
+
+        if (diff) {
+            // 格式化时长 (例如: 2小时前)
+            const minutes = Math.floor(diff / 60);
+            if (minutes > 60) {
+                const hours = Math.floor(minutes / 60);
+                els.lastUpdated.innerText = `上次在线: ${hours} 小时前`;
+            } else {
+                els.lastUpdated.innerText = `上次在线: ${minutes} 分钟前`;
+            }
+        } else {
+            els.lastUpdated.innerText = "无法获取状态数据";
+        }
+    }
+
+    // 初始化运行
+    fetchData();
+    // 每 3 秒刷新一次
+    setInterval(fetchData, 3000);
+
+</script>
+</body>
+</html>
