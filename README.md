@@ -30,12 +30,16 @@
 
 ## 配置
 
-当前配置写在 `src/main.rs` 的常量中（需要按自己的环境修改后再编译运行）：
+程序从仓库根目录的 `config.toml` 读取配置。
 
-- `AW_HOST`：ActivityWatch 服务地址（默认 `http://127.0.0.1:5600`）
-- `REMOTE_FILE_URL`：远端接收 JSON 的 URL（程序使用 `PUT`）
-- `AUTH_USER` / `AUTH_PASS`：Basic Auth 用户名/密码
-- `PUSH_INTERVAL_SECONDS`：推送间隔（秒）
+若运行时找不到 `config.toml`，程序会自动创建一个示例文件，并提示你修改后重新运行。
+
+`config.toml` 字段说明：
+
+- `aw_host`：ActivityWatch 服务地址（默认 `http://127.0.0.1:5600`）
+- `remote_file_url`：远端接收 JSON 的 URL（程序使用 `PUT`）
+- `auth_user` / `auth_pass`：Basic Auth 用户名/密码
+- `push_interval_seconds`：推送间隔（秒）
 
 另外，前端页面在 `public/index.html` 中有：
 
@@ -65,7 +69,7 @@ cargo run --release
 程序启动后会打印：
 
 - 监听的 `Bucket ID`
-- 推送目标 `REMOTE_FILE_URL`
+- 推送目标 `remote_file_url`
 
 并进入循环：读取最近事件 -> 隐私过滤 -> 推送 JSON。
 
@@ -118,14 +122,12 @@ cargo run --release
 
 ### 无法读取 ActivityWatch 事件
 
-- 确认 ActivityWatch 在本机运行，且 `AW_HOST` 可访问
+- 确认 ActivityWatch 在本机运行，且 `config.toml` 中的 `aw_host` 可访问
 - 确认存在 bucket：`aw-watcher-window_<hostname>`
 
 ### 推送被拒绝 / 401
 
-- 检查 `AUTH_USER` / `AUTH_PASS`
+- 检查 `config.toml` 中的 `auth_user` / `auth_pass`
 - 确认远端端点支持 `PUT` 并允许写入
 
 ---
-
-> 提示：目前所有配置都在源码常量里，适合自用/内网小工具场景；如果你希望改成命令行参数或环境变量配置，可以再继续扩展。
